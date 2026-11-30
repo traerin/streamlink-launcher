@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Streamlink Launcher</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0e0e10;
+      --surface: #18181b;
+      --surface2: #1f1f23;
+      --border: #2a2a2e;
+      --purple: #9147ff;
+      --purple-dim: #6441a5;
+      --green: #00e5a0;
+      --green-dim: #00b57e;
+      --text: #efeff1;
+      --text-dim: #adadb8;
+      --text-muted: #6b6b7a;
+      --red: #eb0400;
+    }
+
+    body {
+      width: 340px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      overflow-y: auto;
+      max-height: 600px;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #1a0a2e 0%, #0e0e10 60%);
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .header::before {
+      content: '';
+      position: absolute;
+      top: -20px;
+      right: -20px;
+      width: 80px;
+      height: 80px;
+      background: radial-gradient(circle, rgba(145, 71, 255, 0.2) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: var(--purple);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 16px rgba(145, 71, 255, 0.4);
+    }
+
+    .logo svg {
+      width: 18px;
+      height: 18px;
+      fill: white;
+    }
+
+    .header-text h1 {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .header-text p {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.03em;
+    }
+
+    /* Main content */
+    .content {
+      padding: 16px;
+    }
+
+    /* Status badge */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-dot.live {
+      background: var(--red);
+      box-shadow: 0 0 6px rgba(235, 4, 0, 0.7);
+      animation: pulse 1.5s infinite;
+    }
+
+    .status-dot.offline {
+      background: var(--text-muted);
+    }
+
+    .status-dot.detected {
+      background: var(--green);
+      box-shadow: 0 0 6px rgba(0, 229, 160, 0.5);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.8); }
+    }
+
+    .status-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Streamer card */
+    .streamer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .streamer-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .twitch-icon {
+      color: var(--purple);
+      font-size: 16px;
+    }
+
+    .streamer-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .streamer-name span {
+      color: var(--purple);
+    }
+
+    .no-stream {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Quality selector */
+    .quality-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .quality-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .quality-select {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 5px 8px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .quality-select:focus {
+      border-color: var(--purple);
+    }
+
+    .quality-select option {
+      background: var(--surface2);
+    }
+
+    /* Command box */
+    .command-section {
+      margin-bottom: 12px;
+    }
+
+    .command-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .command-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--green);
+      word-break: break-all;
+      line-height: 1.5;
+      min-height: 40px;
+      position: relative;
+    }
+
+    .command-box .cmd-keyword {
+      color: var(--purple);
+      font-weight: 700;
+    }
+
+    .command-box .cmd-url {
+      color: #58a6ff;
+    }
+
+    .command-box .cmd-quality {
+      color: var(--green);
+    }
+
+    .command-box .cmd-player {
+      color: #e8c44a;
+    }
+
+    .command-box .cmd-flag {
+      color: var(--text-dim);
+    }
+
+    .command-placeholder {
+      color: var(--text-muted);
+      font-style: italic;
+      font-size: 11px;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-copy {
+      background: var(--purple);
+      color: white;
+      box-shadow: 0 2px 12px rgba(145, 71, 255, 0.35);
+    }
+
+    .btn-copy:hover:not(:disabled) {
+      background: #a259ff;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(145, 71, 255, 0.5);
+    }
+
+    .btn-copy:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-copy.copied {
+      background: var(--green-dim);
+      box-shadow: 0 2px 12px rgba(0, 181, 126, 0.35);
+      animation: flashGreen 0.3s ease;
+    }
+
+    @keyframes flashGreen {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .btn-settings {
+      background: var(--surface2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      flex: 0 0 auto;
+      padding: 10px;
+    }
+
+    .btn-settings:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Settings panel */
+    .settings-panel {
+      display: none;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .settings-panel.open {
+      display: block;
+    }
+
+    .settings-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .setting-row label {
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      width: 90px;
+    }
+
+    .setting-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 5px 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .setting-input:focus {
+      border-color: var(--purple);
+    }
+
+    .autosave-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 6px 0 2px;
+      letter-spacing: 0.02em;
+    }
+    .autosave-hint.saved {
+      color: var(--green-dim);
+    }
+
+    /* Token block */
+    .token-block {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .token-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+    .token-label svg { color: var(--purple); flex-shrink: 0; }
+    .token-input-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .token-input {
+      flex: 1;
+      font-family: 'JetBrains Mono', monospace !important;
+      font-size: 11px !important;
+      letter-spacing: 0.04em;
+    }
+    .token-eye {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      transition: color 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+    }
+    .token-eye:hover { color: var(--text); border-color: var(--purple); }
+    .token-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .token-hint a { color: var(--purple); text-decoration: none; }
+    .token-hint a:hover { text-decoration: underline; }
+    .token-hint code { color: var(--green); font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+
+    .settings-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 10px 0;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(40px);
+      background: var(--green-dim);
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 18px;
+      border-radius: 20px;
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+
+    .toast.error {
+      background: var(--red);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Footer */
+    .footer {
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .footer-tip {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .footer-tip code {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--purple);
+      font-size: 9px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>Streamlink</h1>
+      <p data-i18n="headerSubtitle"></p>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <div class="status-row">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-label" id="statusLabel" data-i18n="statusDetecting"></span>
+    </div>
+
+    <div class="streamer-card" id="streamerCard">
+      <div class="streamer-name-row">
+        <span class="twitch-icon">⬛</span>
+        <span class="streamer-name" id="streamerName">—</span>
+      </div>
+      <div class="no-stream" id="noStreamMsg" style="display:none" data-i18n="noStreamMsg"></div>
+    </div>
+
+    <div class="quality-row">
+      <span class="quality-label" data-i18n="qualityLabel"></span>
+      <select class="quality-select" id="qualitySelect">
+        <option value="best">best</option>
+        <option value="1080p60">1080p60</option>
+        <option value="1080p">1080p</option>
+        <option value="720p60">720p60</option>
+        <option value="720p">720p</option>
+        <option value="480p">480p</option>
+        <option value="360p">360p</option>
+        <option value="160p">160p</option>
+        <option value="worst">worst</option>
+        <option value="audio_only">audio_only</option>
+      </select>
+    </div>
+
+    <div class="command-section">
+      <div class="command-label" data-i18n="commandLabel"></div>
+      <div class="command-box" id="commandBox">
+        <span class="command-placeholder" data-i18n="commandWaiting"></span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-copy" id="copyBtn" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        <span id="copyBtnText" data-i18n="copyButton"></span>
+      </button>
+      <button class="btn btn-settings" id="settingsBtn" data-i18n-title="settingsTitle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-title" data-i18n="settingsHeading"></div>
+
+      <div class="setting-row">
+        <label for="langSelect" data-i18n="languageLabel"></label>
+        <select class="quality-select" id="langSelect">
+          <option value="auto" data-i18n="languageAuto"></option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+
+      <div class="token-block">
+        <div class="setting-row" style="margin-bottom:0">
+          <label for="modeSelect" data-i18n="clickModeLabel"></label>
+          <select class="quality-select" id="modeSelect">
+            <option value="copy" data-i18n="modeCopy"></option>
+            <option value="launch" data-i18n="modeLaunch"></option>
+          </select>
+        </div>
+        <div class="token-hint" id="modeHint"></div>
+      </div>
+
+      <div class="token-block">
+        <div class="token-label">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span data-i18n="tokenLabel"></span>
+        </div>
+        <div class="token-input-row">
+          <input type="password" class="setting-input token-input" id="tokenInput" data-i18n-placeholder="tokenPlaceholder" autocomplete="off" />
+          <button type="button" class="token-eye" id="tokenEye" data-i18n-title="tokenToggle" tabindex="-1">
+            <svg id="eyeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="token-hint" id="tokenHint"></div>
+      </div>
+
+      <div class="settings-divider"></div>
+
+      <div class="setting-row">
+        <label for="cmdInput" data-i18n="cmdLabel"></label>
+        <input type="text" class="setting-input" id="cmdInput" value="streamlink" placeholder="streamlink" />
+      </div>
+      <div class="setting-row">
+        <label for="playerInput" data-i18n="playerLabel"></label>
+        <input type="text" class="setting-input" id="playerInput" value="" data-i18n-placeholder="playerPlaceholder" />
+      </div>
+      <div class="autosave-hint" id="autosaveHint" data-i18n="autosaveHint"></div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <span class="footer-tip"><span data-i18n="footerTip"></span> <code data-i18n="footerCode"></code></span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
