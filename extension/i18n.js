@@ -10,9 +10,9 @@ var SL_I18N = (function () {
       "statusDetecting": "Detecting…",
       "statusDetected": "Stream detected",
       "statusNone": "No stream detected",
-      "noStreamMsg": "Go to a Twitch stream page to generate the command.",
-      "commandPlaceholder": "Go to a Twitch stream…",
-      "commandWaiting": "Waiting for a Twitch stream…",
+      "noStreamMsg": "Go to a Twitch stream or a YouTube live to generate the command.",
+      "commandPlaceholder": "Go to a Twitch stream or a YouTube live…",
+      "commandWaiting": "Waiting for a Twitch stream or YouTube live…",
       "qualityLabel": "Quality",
       "commandLabel": "Terminal command",
       "copyButton": "Copy command",
@@ -53,16 +53,20 @@ var SL_I18N = (function () {
       "tipLaunchingCopied": "▶ Opening in VLC… (command also copied)",
       "languageLabel": "Language",
       "languageAuto": "Automatic (browser)",
-      "tipOpenInVlc": "▶ Open twitch.tv/$1 in VLC"
+      "tipOpenInVlc": "▶ Open $1 in VLC",
+      "statusYoutubeLive": "YouTube live detected",
+      "statusYoutube": "YouTube video detected",
+      "statusYoutubeNotLive": "YouTube video (not live)",
+      "youtubeLiveOnly": "Streamlink only supports YouTube live streams, not regular videos."
     },
     "fr": {
       "headerSubtitle": "Lance les streams dans VLC",
       "statusDetecting": "Détection en cours…",
       "statusDetected": "Stream détecté",
       "statusNone": "Aucun stream détecté",
-      "noStreamMsg": "Navigue vers une page de stream Twitch pour générer la commande.",
-      "commandPlaceholder": "Navigue vers un stream Twitch…",
-      "commandWaiting": "En attente d'un stream Twitch…",
+      "noStreamMsg": "Navigue vers un stream Twitch ou un live YouTube pour générer la commande.",
+      "commandPlaceholder": "Navigue vers un stream Twitch ou un live YouTube…",
+      "commandWaiting": "En attente d'un stream Twitch ou d'un live YouTube…",
       "qualityLabel": "Qualité",
       "commandLabel": "Commande terminal",
       "copyButton": "Copier la commande",
@@ -103,7 +107,11 @@ var SL_I18N = (function () {
       "tipLaunchingCopied": "▶ Lancement dans VLC… (commande aussi copiée)",
       "languageLabel": "Langue",
       "languageAuto": "Automatique (navigateur)",
-      "tipOpenInVlc": "▶ Ouvrir twitch.tv/$1 dans VLC"
+      "tipOpenInVlc": "▶ Ouvrir $1 dans VLC",
+      "statusYoutubeLive": "Live YouTube détecté",
+      "statusYoutube": "Vidéo YouTube détectée",
+      "statusYoutubeNotLive": "Vidéo YouTube (pas en direct)",
+      "youtubeLiveOnly": "Streamlink ne gère que les lives YouTube, pas les vidéos classiques."
     }
   };
 

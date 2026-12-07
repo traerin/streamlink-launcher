@@ -1,6 +1,6 @@
 # Streamlink Launcher for Twitch
 
-A Firefox add-on that adds buttons on Twitch (stream page, sidebar, thumbnails) to open a stream in VLC with [Streamlink](https://streamlink.github.io/).
+A Firefox add-on that adds buttons on Twitch (stream page, sidebar, thumbnails) and on YouTube live streams to open them in VLC with [Streamlink](https://streamlink.github.io/).
 
 ➡️ **[Get the add-on on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/streamlink-launcher-for-twitch/)**
 
@@ -10,6 +10,18 @@ Two modes, selectable in the add-on popup (gear icon → "Click on Twitch"):
 
 - **Copy the command** (default): clicking copies the Streamlink command, ready to paste into a terminal. Nothing else to install.
 - **Launch VLC directly**: clicking opens the stream in VLC. Requires the small launcher below.
+
+## YouTube
+
+On a YouTube video page, a red **VLC** button appears under the title **only while the video is live**: Streamlink's YouTube plugin doesn't support regular videos (VODs). The add-on popup also says whether the current YouTube video is live.
+
+The YouTube command uses the full video URL, and the Twitch token isn't used:
+
+```
+streamlink "https://www.youtube.com/watch?v=VIDEO_ID" 720p60,best
+```
+
+YouTube quality names don't always match Twitch's, so `,best` is added as a fallback when the selected quality doesn't exist.
 
 ## `streamlink://` launcher (optional)
 
@@ -41,7 +53,12 @@ Add-on popup → gear icon → "Click on Twitch" → "Launch VLC directly".
 On the first click, Firefox asks permission to open the link with Streamlink Launcher: tick "Always allow".
 
 ### Security
-The launcher only accepts links shaped like `streamlink://open/<channel>/<quality>?token=<token>` and validates every part (letters, digits and `_` only). A website therefore can't make it run anything other than opening a Twitch channel. The link can't choose the program that runs (streamlink) or the player.
+The launcher only accepts two kinds of links and validates every part (letters, digits, `_` and, for YouTube ids, `-`):
+
+- `streamlink://open/<twitch channel>/<quality>?token=<token>`
+- `streamlink://youtube/<11-character video id>/<quality>`
+
+A website therefore can't make it run anything other than opening a Twitch channel or a YouTube video. The link can't choose the program that runs (streamlink) or the player.
 
 To use a player other than VLC in launch mode, set it in [Streamlink's config file](https://streamlink.github.io/cli/config.html) (`player=...`). The add-on's "Player" setting only applies to the copied command.
 

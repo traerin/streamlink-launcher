@@ -10,15 +10,14 @@ EXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "extension"
 # key: (english, french[, placeholders])
 M = {
  "extName": ("Streamlink Launcher for Twitch", "Streamlink Launcher for Twitch"),
- "extDescription": ("Open Twitch streams in VLC with Streamlink: one click copies the command or launches the player.",
-                    "Ouvre les streams Twitch dans VLC avec Streamlink : un clic copie la commande ou lance le lecteur."),
+ "extDescription": ('Open Twitch streams and YouTube lives in VLC with Streamlink: one click copies the command or launches the player.', 'Ouvre les streams Twitch et les lives YouTube dans VLC avec Streamlink : un clic copie la commande ou lance le lecteur.'),
  "headerSubtitle": ("Launch streams in VLC", "Lance les streams dans VLC"),
  "statusDetecting": ("Detecting…", "Détection en cours…"),
  "statusDetected": ("Stream detected", "Stream détecté"),
  "statusNone": ("No stream detected", "Aucun stream détecté"),
- "noStreamMsg": ("Go to a Twitch stream page to generate the command.", "Navigue vers une page de stream Twitch pour générer la commande."),
- "commandPlaceholder": ("Go to a Twitch stream…", "Navigue vers un stream Twitch…"),
- "commandWaiting": ("Waiting for a Twitch stream…", "En attente d'un stream Twitch…"),
+ "noStreamMsg": ('Go to a Twitch stream or a YouTube live to generate the command.', 'Navigue vers un stream Twitch ou un live YouTube pour générer la commande.'),
+ "commandPlaceholder": ('Go to a Twitch stream or a YouTube live…', 'Navigue vers un stream Twitch ou un live YouTube…'),
+ "commandWaiting": ('Waiting for a Twitch stream or YouTube live…', "En attente d'un stream Twitch ou d'un live YouTube…"),
  "qualityLabel": ("Quality", "Qualité"),
  "commandLabel": ("Terminal command", "Commande terminal"),
  "copyButton": ("Copy command", "Copier la commande"),
@@ -61,7 +60,11 @@ M = {
  "tipLaunchingCopied": ("▶ Opening in VLC… (command also copied)", "▶ Lancement dans VLC… (commande aussi copiée)"),
  "languageLabel": ("Language", "Langue"),
  "languageAuto": ("Automatic (browser)", "Automatique (navigateur)"),
- "tipOpenInVlc": ("▶ Open twitch.tv/$CHANNEL$ in VLC", "▶ Ouvrir twitch.tv/$CHANNEL$ dans VLC", {"channel": {"content": "$1", "example": "xqc"}}),
+ "tipOpenInVlc": ("▶ Open $TARGET$ in VLC", "▶ Ouvrir $TARGET$ dans VLC", {"target": {"content": "$1", "example": "twitch.tv/xqc"}}),
+ "statusYoutubeLive": ("YouTube live detected", "Live YouTube détecté"),
+ "statusYoutube": ("YouTube video detected", "Vidéo YouTube détectée"),
+ "statusYoutubeNotLive": ("YouTube video (not live)", "Vidéo YouTube (pas en direct)"),
+ "youtubeLiveOnly": ("Streamlink only supports YouTube live streams, not regular videos.", "Streamlink ne gère que les lives YouTube, pas les vidéos classiques."),
 }
 import re
 MANIFEST_KEYS = ["extName", "extDescription"]

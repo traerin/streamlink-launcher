@@ -46,9 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     );
 
     // Texts that depend on the current state
-    if (detectionDone) {
-      if (currentChannel) setLive(currentChannel); else setNoStream();
-    }
+    if (detectionDone) renderState();
   }
 
   const statusDot     = document.getElementById('statusDot');
@@ -72,8 +70,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const langSelect    = document.getElementById('langSelect');
 
-  let currentChannel = null;
-  let detectionDone  = false;
+  // { site: 'twitch', channel } or { site: 'youtube', id }
+  let currentTarget = null;
+  // YouTube only: 'live' | 'notlive' | 'unknown' (content script not reachable)
+  let ytState = null;
+  let detectionDone = false;
 
   // ─── Command ─────────────────────────────────────────────────────────────────
 
@@ -87,31 +88,45 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Returns the command as colored parts; used for both display and copy
-  function commandParts(channel) {
+  function youtubeQuality(q) {
+    return (q === 'best' || q === 'worst') ? q : `${q},best`;
+  }
+
+  function commandParts(target) {
     const base   = cmdInput.value.trim() || 'streamlink';
     const player = playerInput.value.trim();
     const token  = cleanToken(tokenInput.value);
     const parts  = [{ text: base, cls: 'cmd-keyword' }];
     if (player) parts.push({ text: ` --player ${quoteArg(player)}`, cls: 'cmd-player' });
+    if (target.site === 'youtube') {
+      // Quoted full URL; the Twitch token / codec options don't apply to YouTube
+      parts.push({ text: ` "https://www.youtube.com/watch?v=${target.id}"`, cls: 'cmd-url' });
+      parts.push({ text: ` ${youtubeQuality(qualitySelect.value)}`, cls: 'cmd-quality' });
+      return parts;
+    }
     if (token) {
       parts.push({ text: ' "--twitch-supported-codecs=h264,h265,av1"', cls: 'cmd-flag' });
       parts.push({ text: ' "--twitch-api-header=Authorization=OAuth ', cls: 'cmd-flag' });
       parts.push({ text: token, cls: 'cmd-player' });
       parts.push({ text: '"', cls: 'cmd-flag' });
     }
-    parts.push({ text: ` twitch.tv/${channel}`, cls: 'cmd-url' });
+    parts.push({ text: ` twitch.tv/${target.channel}`, cls: 'cmd-url' });
     parts.push({ text: ` ${qualitySelect.value}`, cls: 'cmd-quality' });
     return parts;
   }
 
-  function buildCommand(channel) {
-    return commandParts(channel).map(p => p.text).join('');
+  function buildCommand(target) {
+    return commandParts(target).map(p => p.text).join('');
+  }
+
+  function canCopy() {
+    return !!currentTarget && !(currentTarget.site === 'youtube' && ytState === 'notlive');
   }
 
   function renderCommand() {
-    if (!currentChannel) return;
+    if (!canCopy()) return;
     commandBox.textContent = '';
-    for (const p of commandParts(currentChannel)) {
+    for (const p of commandParts(currentTarget)) {
       const span = document.createElement('span');
       span.className = p.cls;
       span.textContent = p.text;
@@ -177,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
     doSave();
   });
 
-  // ─── Channel detection (same list as content.js) ─────────────────────────────
+  // ─── Target detection (same Twitch list as content.js) ─────────────────────────────
 
   const IGNORED = new Set(['directory', 'search', 'subscriptions', 'following', 'settings',
     'downloads', 'jobs', 'p', 'turbo', 'prime', 'bits', 'login', 'signup', 'friends', 'inbox', 'u',
@@ -186,47 +201,89 @@ document.addEventListener('DOMContentLoaded', () => {
     'game', 'tag', 'esports', 'news', 'store', 'products', 'payments', 'subs', 'creatorcamp',
     'broadcast', 'dashboard', 'messages', 'privacy', 'legal', 'security', 'activate', 'passport']);
 
-  function extractChannel(url) {
+  function extractTwitchChannel(u) {
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (!parts.length) return null;
+    // Chat / player popout: /popout/<channel>/...
+    let ch = parts[0].toLowerCase();
+    if ((ch === 'popout' || ch === 'moderator') && parts[1]) ch = parts[1].toLowerCase();
+    if (!/^[a-z0-9_]+$/.test(ch)) return null;
+    if (IGNORED.has(ch)) return null;
+    return ch;
+  }
+
+  function extractYoutubeId(u) {
+    let id = null;
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else {
+      const m = u.pathname.match(/^\/live\/([A-Za-z0-9_-]{11})\/?$/);
+      if (m) id = m[1];
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  }
+
+  function extractTarget(url) {
     if (!url) return null;
     try {
       const u = new URL(url);
-      if (!/(^|\.)twitch\.tv$/i.test(u.hostname)) return null;
-      const parts = u.pathname.split('/').filter(Boolean);
-      if (!parts.length) return null;
-      // Chat / player popout: /popout/<channel>/...
-      let ch = parts[0].toLowerCase();
-      if ((ch === 'popout' || ch === 'moderator') && parts[1]) ch = parts[1].toLowerCase();
-      if (!/^[a-z0-9_]+$/.test(ch)) return null;
-      if (IGNORED.has(ch)) return null;
-      return ch;
-    } catch (_) { return null; }
+      if (/(^|\.)twitch\.tv$/i.test(u.hostname)) {
+        const ch = extractTwitchChannel(u);
+        return ch ? { site: 'twitch', channel: ch } : null;
+      }
+      if (/(^|\.)youtube\.com$/i.test(u.hostname)) {
+        const id = extractYoutubeId(u);
+        return id ? { site: 'youtube', id } : null;
+      }
+    } catch (_) { /* invalid URL */ }
+    return null;
   }
 
-  function setLive(channel) {
-    currentChannel = channel;
-    statusDot.className = 'status-dot detected';
-    statusLabel.textContent = t('statusDetected');
+  function showTarget(target) {
     streamerName.textContent = '';
     const prefix = document.createElement('span');
-    prefix.textContent = 'twitch.tv/';
-    streamerName.append(prefix, channel);
-    noStreamMsg.style.display = 'none';
-    renderCommand();
-    copyBtn.disabled = false;
+    if (target.site === 'youtube') {
+      prefix.textContent = 'youtu.be/';
+      streamerName.append(prefix, target.id);
+    } else {
+      prefix.textContent = 'twitch.tv/';
+      streamerName.append(prefix, target.channel);
+    }
   }
 
-  function setNoStream() {
-    currentChannel = null;
-    statusDot.className = 'status-dot offline';
-    statusLabel.textContent = t('statusNone');
-    streamerName.textContent = '—';
-    noStreamMsg.style.display = 'block';
+  function showCommandPlaceholder() {
     commandBox.textContent = '';
     const ph = document.createElement('span');
     ph.className = 'command-placeholder';
     ph.textContent = t('commandPlaceholder');
     commandBox.appendChild(ph);
-    copyBtn.disabled = true;
+  }
+
+  // Updates the whole status area from currentTarget / ytState
+  function renderState() {
+    if (!currentTarget) {
+      statusDot.className = 'status-dot offline';
+      statusLabel.textContent = t('statusNone');
+      streamerName.textContent = '—';
+      noStreamMsg.textContent = t('noStreamMsg');
+      noStreamMsg.style.display = 'block';
+      showCommandPlaceholder();
+      copyBtn.disabled = true;
+      return;
+    }
+    showTarget(currentTarget);
+    if (currentTarget.site === 'youtube') {
+      const live = ytState === 'live';
+      statusDot.className = 'status-dot ' + (ytState === 'notlive' ? 'offline' : 'detected');
+      statusLabel.textContent = t(live ? 'statusYoutubeLive' : ytState === 'notlive' ? 'statusYoutubeNotLive' : 'statusYoutube');
+      noStreamMsg.textContent = t('youtubeLiveOnly');
+      noStreamMsg.style.display = live ? 'none' : 'block';
+    } else {
+      statusDot.className = 'status-dot detected';
+      statusLabel.textContent = t('statusDetected');
+      noStreamMsg.style.display = 'none';
+    }
+    if (canCopy()) renderCommand(); else showCommandPlaceholder();
+    copyBtn.disabled = !canCopy();
   }
 
   // ─── Copy ─────────────────────────────────────────────────────────────────────
@@ -234,8 +291,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let copyTimer = null;
 
   copyBtn.addEventListener('click', () => {
-    if (!currentChannel) return;
-    navigator.clipboard.writeText(buildCommand(currentChannel)).then(() => {
+    if (!canCopy()) return;
+    navigator.clipboard.writeText(buildCommand(currentTarget)).then(() => {
       copyBtn.classList.add('copied');
       copyBtnText.textContent = t('copiedButton');
       showToast(t('toastCopied'));
@@ -313,11 +370,17 @@ document.addEventListener('DOMContentLoaded', () => {
       return browser.tabs.query({ active: true, currentWindow: true });
     })
     .then(tabs => {
-      const channel = tabs && tabs.length ? extractChannel(tabs[0].url) : null;
-      detectionDone = true;
-      if (channel) setLive(channel);
-      else setNoStream();
+      const tab = tabs && tabs.length ? tabs[0] : null;
+      currentTarget = tab ? extractTarget(tab.url) : null;
+      if (!currentTarget || currentTarget.site !== 'youtube') return null;
+      // Ask the page whether this YouTube video is live right now
+      return browser.tabs.sendMessage(tab.id, { type: 'sl-get-target' })
+        .then(res => {
+          ytState = (res && res.site === 'youtube' && res.id === currentTarget.id) ? 'live' : 'notlive';
+        })
+        .catch(() => { ytState = 'unknown'; }); // e.g. tab opened before the add-on was installed
     })
-    .catch(() => { detectionDone = true; applyI18n(); setNoStream(); });
+    .then(() => { detectionDone = true; renderState(); })
+    .catch(() => { detectionDone = true; currentTarget = null; renderState(); });
 
 }); // end DOMContentLoaded

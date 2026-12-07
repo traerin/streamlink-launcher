@@ -1,6 +1,9 @@
 ﻿# Streamlink Launcher - streamlink:// handler for Windows
-# Receives a URL like streamlink://open/<channel>/<quality>?token=<token>
-# Everything is validated here: only a Twitch channel can be opened, never an arbitrary command.
+# Receives a URL like:
+#   streamlink://open/<twitch channel>/<quality>?token=<token>
+#   streamlink://youtube/<11-char video id>/<quality>
+# Everything is validated here: only a Twitch channel or a YouTube video can be
+# opened, never an arbitrary command.
 
 param([string]$Url = '')
 
@@ -21,13 +24,34 @@ function Show-Error([string]$msg) {
     exit 1
 }
 
-$pattern = '^streamlink://open/([A-Za-z0-9_]{1,25})/([A-Za-z0-9_]{1,20})/?(?:\?token=([A-Za-z0-9]{1,64}))?/?$'
-$m = [regex]::Match($Url.Trim(), $pattern, 'IgnoreCase')
-if (-not $m.Success) { Show-Error ((T 'Link rejected: ' 'Lien refusé : ') + $Url) }
+$twitchPattern  = '^streamlink://open/([A-Za-z0-9_]{1,25})/([A-Za-z0-9_]{1,20})/?(?:\?token=([A-Za-z0-9]{1,64}))?/?$'
+$youtubePattern = '^streamlink://youtube/([A-Za-z0-9_-]{11})/([A-Za-z0-9_]{1,20})/?$'
 
-$channel = $m.Groups[1].Value.ToLowerInvariant()
-$quality = $m.Groups[2].Value
-$token   = $m.Groups[3].Value
+$argList = @()
+$mt = [regex]::Match($Url.Trim(), $twitchPattern, 'IgnoreCase')
+$my = [regex]::Match($Url.Trim(), $youtubePattern, 'IgnoreCase')
+if ($mt.Success) {
+    $channel = $mt.Groups[1].Value.ToLowerInvariant()
+    $quality = $mt.Groups[2].Value
+    $token   = $mt.Groups[3].Value
+    if ($token) {
+        # Start-Process (PowerShell 5.1) doesn't quote arguments: do it ourselves
+        $argList += '"--twitch-supported-codecs=h264,h265,av1"'
+        $argList += "`"--twitch-api-header=Authorization=OAuth $token`""
+    }
+    $argList += "twitch.tv/$channel"
+    $argList += $quality
+} elseif ($my.Success) {
+    # Video ids are case-sensitive: keep as is
+    $videoId = $my.Groups[1].Value
+    $quality = $my.Groups[2].Value
+    # YouTube quality names differ from Twitch's: fall back to "best"
+    if ($quality -notin @('best', 'worst')) { $quality = "$quality,best" }
+    $argList += "`"https://www.youtube.com/watch?v=$videoId`""
+    $argList += $quality
+} else {
+    Show-Error ((T 'Link rejected: ' 'Lien refusé : ') + $Url)
+}
 
 # Find streamlink.exe (PATH, then the usual install locations)
 $exe = $null
@@ -45,15 +69,6 @@ if (-not $exe) {
     Show-Error (T 'streamlink.exe not found. Install Streamlink: https://streamlink.github.io/install.html' `
                   'streamlink.exe introuvable. Installe Streamlink : https://streamlink.github.io/install.html')
 }
-
-# Start-Process (PowerShell 5.1) doesn't quote arguments: do it ourselves
-$argList = @()
-if ($token) {
-    $argList += '"--twitch-supported-codecs=h264,h265,av1"'
-    $argList += "`"--twitch-api-header=Authorization=OAuth $token`""
-}
-$argList += "twitch.tv/$channel"
-$argList += $quality
 
 Start-Process -FilePath $exe -ArgumentList ($argList -join ' ') -WindowStyle Hidden `
     -RedirectStandardOutput $log -RedirectStandardError $logErr

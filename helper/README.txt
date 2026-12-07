@@ -1,7 +1,7 @@
 STREAMLINK LAUNCHER - streamlink:// launcher
 =============================================
 
-Lets the Firefox extension open Twitch streams directly in VLC.
+Lets the Firefox extension open Twitch streams and YouTube lives directly in VLC.
 Requires Streamlink and VLC.
 
 Full instructions: https://github.com/traerin/streamlink-launcher#readme

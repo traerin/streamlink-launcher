@@ -39,18 +39,42 @@
     }
   }
 
+  // ─── Targets ─────────────────────────────────────────────────────────────────
+  // A target is what a button opens:
+  //   { site: 'twitch',  channel: 'xqc' }
+  //   { site: 'youtube', id: 'dQw4w9WgXcQ' }   (11-character video id)
+  const IS_TWITCH  = /(^|\.)twitch\.tv$/i.test(location.hostname);
+  const IS_YOUTUBE = /(^|\.)youtube\.com$/i.test(location.hostname);
+
+  const twitchTarget = ch => (ch ? { site: 'twitch', channel: ch } : null);
+
+  function targetLabel(target) {
+    return target.site === 'youtube' ? `youtu.be/${target.id}` : `twitch.tv/${target.channel}`;
+  }
+
+  // YouTube quality names don't always match Twitch's (e.g. no 1080p60):
+  // let Streamlink fall back to "best" when the chosen one doesn't exist.
+  function youtubeQuality() {
+    const q = settings.quality;
+    return (q === 'best' || q === 'worst') ? q : `${q},best`;
+  }
+
   // ─── Direct launch through the streamlink:// protocol ────────────────────────
-  // The launcher installed on the PC/Mac only receives the channel, quality
-  // and token (all validated on its side). Never a full command.
-  function buildLaunchUrl(channel) {
-    let url = `streamlink://open/${encodeURIComponent(channel)}/${encodeURIComponent(settings.quality)}`;
+  // The launcher installed on the PC/Mac only receives the channel or video id,
+  // the quality and the token (all validated on its side). Never a full command.
+  function buildLaunchUrl(target) {
+    const q = encodeURIComponent(settings.quality);
+    if (target.site === 'youtube') {
+      return `streamlink://youtube/${encodeURIComponent(target.id)}/${q}`;
+    }
+    let url = `streamlink://open/${encodeURIComponent(target.channel)}/${q}`;
     if (/^[a-z0-9]+$/i.test(settings.token)) url += `?token=${settings.token}`;
     return url;
   }
 
   function launchViaProtocol(url) {
     // Hidden iframe: if the launcher isn't installed, the failure stays inside
-    // the iframe instead of replacing the Twitch page with an error page.
+    // the iframe instead of replacing the page with an error page.
     const f = document.createElement('iframe');
     f.style.cssText = 'display:none!important';
     f.src = url;
@@ -72,15 +96,20 @@
     return /\s/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s;
   }
 
-  function buildCommand(channel) {
+  function buildCommand(target) {
     let cmd = settings.cmd;
     if (settings.player) cmd += ` --player ${quoteArg(settings.player)}`;
+    if (target.site === 'youtube') {
+      // Full URL, quoted: "?" and "=" would break in zsh / PowerShell otherwise.
+      // The Twitch token and codec options don't apply to YouTube.
+      return `${cmd} "https://www.youtube.com/watch?v=${target.id}" ${youtubeQuality()}`;
+    }
     if (settings.token) {
       // Two separate arguments, each in its own quotes
       cmd += ` "--twitch-supported-codecs=h264,h265,av1"`;
       cmd += ` "--twitch-api-header=Authorization=OAuth ${settings.token}"`;
     }
-    return `${cmd} twitch.tv/${channel} ${settings.quality}`;
+    return `${cmd} twitch.tv/${target.channel} ${settings.quality}`;
   }
 
   // ─── Channel extraction ──────────────────────────────────────────────────────
@@ -121,12 +150,13 @@
   const SVG_NS  = 'http://www.w3.org/2000/svg';
   const TWITCH_D = 'M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z';
   const CHECK_D  = 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z';
+  const PLAY_D   = 'M8 5v14l11-7z';
 
-  function makeIcon(check) {
+  function makeIcon(check, site) {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     const p = document.createElementNS(SVG_NS, 'path');
-    p.setAttribute('d', check ? CHECK_D : TWITCH_D);
+    p.setAttribute('d', check ? CHECK_D : site === 'youtube' ? PLAY_D : TWITCH_D);
     svg.appendChild(p);
     return svg;
   }
@@ -231,6 +261,21 @@
           border-color: rgba(235, 4, 0, 0.7) !important;
           color: #ff6b6b !important;
         }
+        #sl-stream-btn.sl-yt {
+          background: rgba(255, 0, 51, 0.12) !important;
+          border-color: rgba(255, 0, 51, 0.45) !important;
+          color: #ff4e6a !important;
+          font-size: 14px !important;
+          padding: 6px 12px 6px 9px !important;
+          margin: 8px 0 0 0 !important;
+          border-radius: 18px !important;
+        }
+        #sl-stream-btn.sl-yt:hover {
+          background: rgba(255, 0, 51, 0.28) !important;
+          border-color: rgba(255, 0, 51, 0.9) !important;
+          color: #fff !important;
+        }
+        #sl-stream-btn.sl-yt svg { width: 14px !important; height: 14px !important; }
         #sl-stream-btn svg {
           width: 12px !important; height: 12px !important;
           fill: currentColor !important; flex-shrink: 0 !important; filter: none !important;
@@ -299,7 +344,7 @@
     el.classList.toggle('sl-error', state === 'error');
     const isStream = el.id === 'sl-stream-btn';
     el.textContent = '';
-    el.appendChild(makeIcon(state === 'copied'));
+    el.appendChild(makeIcon(state === 'copied', el.dataset.site));
     if (isStream) {
       el.appendChild(document.createTextNode(' ' + t(
         state === 'copied' ? (settings.mode === 'launch' ? 'btnLaunched' : 'btnCopied')
@@ -307,14 +352,14 @@
     }
   }
 
-  function copyFrom(el, channel) {
-    if (!channel) return;
+  function copyFrom(el, target) {
+    if (!target) return;
     const prev = feedbackTimers.get(el);
     if (prev) clearTimeout(prev);
     const launching = settings.mode === 'launch';
-    if (launching) launchViaProtocol(buildLaunchUrl(channel));
+    if (launching) launchViaProtocol(buildLaunchUrl(target));
     // In launch mode we still copy, as a fallback if the launcher isn't installed
-    navigator.clipboard.writeText(buildCommand(channel)).then(() => {
+    navigator.clipboard.writeText(buildCommand(target)).then(() => {
       setControlState(el, 'copied');
       showTip(el, t(launching ? 'tipLaunchingCopied' : 'tipCopied'));
     }).catch(() => {
@@ -336,15 +381,15 @@
   // The channel is resolved at click / hover time: Twitch reuses its DOM
   // elements (sidebar list reordering, recycled cards), so a channel captured
   // when the button was created eventually becomes wrong.
-  function channelForControl(el) {
-    if (el.id === 'sl-stream-btn') return streamBtnChannel;
+  function targetForControl(el) {
+    if (el.id === 'sl-stream-btn') return streamTarget;
     if (el.classList.contains('sl-overlay')) {
       const a = el.closest('a[href]');
-      return a ? channelFromHref(a.getAttribute('href')) : null;
+      return a ? twitchTarget(channelFromHref(a.getAttribute('href'))) : null;
     }
     if (el.classList.contains('sl-btn')) {
       const img = el.parentElement && el.parentElement.querySelector('img[src*="previews-ttv"], img[data-src*="previews-ttv"], img[srcset*="previews-ttv"]');
-      return img ? channelFromPreviewUrl(previewSrc(img)) : null;
+      return img ? twitchTarget(channelFromPreviewUrl(previewSrc(img))) : null;
     }
     return null;
   }
@@ -356,7 +401,7 @@
     return t && t.closest ? t.closest(CONTROL_SEL) : null;
   }
 
-  // Capture-phase listener on window: runs before Twitch's router and blocks
+  // Capture-phase listener on window: runs before the site's router and blocks
   // navigation of the parent <a>.
   window.addEventListener('click', e => {
     const el = controlFromEvent(e);
@@ -364,7 +409,7 @@
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
-    copyFrom(el, channelForControl(el));
+    copyFrom(el, targetForControl(el));
   }, true);
 
   // Stop middle-click / Ctrl+click from opening the link under our buttons
@@ -376,10 +421,10 @@
     const el = controlFromEvent(e);
     if (!el || el === tipAnchor) return;
     if (el.classList.contains('sl-copied') || el.classList.contains('sl-error')) return;
-    const ch = channelForControl(el);
-    if (!ch) return;
-    if (settings.mode === 'launch') showTip(el, t('tipOpenInVlc', [ch]));
-    else showTip(el, el.id === 'sl-stream-btn' ? buildCommand(ch) : `▶ twitch.tv/${ch}`);
+    const target = targetForControl(el);
+    if (!target) return;
+    if (settings.mode === 'launch') showTip(el, t('tipOpenInVlc', [targetLabel(target)]));
+    else showTip(el, el.id === 'sl-stream-btn' ? buildCommand(target) : `▶ ${targetLabel(target)}`);
   }, true);
 
   document.addEventListener('mouseout', e => {
@@ -452,13 +497,17 @@
   // A single button, created once and moved when needed. No more competing
   // retry intervals: they were what inserted the VLC button several times.
   let streamBtn = null;
-  let streamBtnChannel = null;
+  let streamTarget = null;
 
-  function getStreamBtn() {
+  function getStreamBtn(site) {
     if (!streamBtn) {
       streamBtn = document.createElement('button');
       streamBtn.type = 'button';
       streamBtn.id = 'sl-stream-btn';
+    }
+    if (streamBtn.dataset.site !== site) {
+      streamBtn.dataset.site = site;
+      streamBtn.classList.toggle('sl-yt', site === 'youtube');
       setControlState(streamBtn, 'idle');
     }
     return streamBtn;
@@ -483,18 +532,15 @@
     if (tipAnchor === streamBtn) hideTip();
   }
 
-  function handleStreamPage() {
-    // Remove possible duplicates (e.g. left by an older version of the script)
-    document.querySelectorAll('#sl-stream-btn').forEach(b => { if (b !== streamBtn) b.remove(); });
-
+  function handleTwitchStreamPage() {
     const ch = channelFromHref(location.pathname);
-    streamBtnChannel = ch;
+    streamTarget = twitchTarget(ch);
     if (!ch) { removeStreamBtn(); return; }
 
     const h1 = findChannelH1(ch);
     if (!h1) { removeStreamBtn(); return; } // retried on the next scan
 
-    const btn = getStreamBtn();
+    const btn = getStreamBtn('twitch');
     if (h1.nextElementSibling === btn) return; // already in place
 
     const parent = h1.parentElement;
@@ -509,6 +555,70 @@
     h1.insertAdjacentElement('afterend', btn); // moves the single element
   }
 
+  // ─── YOUTUBE ─────────────────────────────────────────────────────────────────
+  // Streamlink's YouTube plugin only supports live streams, so the button is
+  // only shown while the video being watched is live.
+  function youtubeVideoId() {
+    const u = new URL(location.href);
+    let id = null;
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else {
+      const m = u.pathname.match(/^\/live\/([A-Za-z0-9_-]{11})\/?$/);
+      if (m) id = m[1];
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  }
+
+  function isYoutubeLive() {
+    const player = document.querySelector('#movie_player');
+    if (!player) return false;
+    // The time display gets the "ytp-live" class on live streams
+    if (player.querySelector('.ytp-time-display.ytp-live')) return true;
+    // Fallback: the red "LIVE" badge, hidden on regular videos
+    const badge = player.querySelector('.ytp-live-badge');
+    return !!(badge && badge.offsetParent !== null && !badge.hasAttribute('disabled'));
+  }
+
+  function findYoutubeTitle() {
+    const candidates = document.querySelectorAll(
+      'ytd-watch-metadata #title h1, ytd-watch-metadata h1, #above-the-fold #title h1, h1.title.ytd-video-primary-info-renderer');
+    for (const el of candidates) {
+      if (el.offsetParent !== null) return el; // visible one (skip hidden/miniplayer copies)
+    }
+    return null;
+  }
+
+  function handleYoutubePage() {
+    const id = youtubeVideoId();
+    if (!id || !isYoutubeLive()) { streamTarget = null; removeStreamBtn(); return; }
+    streamTarget = { site: 'youtube', id };
+
+    const h1 = findYoutubeTitle();
+    if (!h1) { removeStreamBtn(); return; } // retried on the next scan
+
+    const btn = getStreamBtn('youtube');
+    if (h1.nextElementSibling === btn) return;
+    h1.insertAdjacentElement('afterend', btn);
+  }
+
+  function handleStreamPage() {
+    // Remove possible duplicates (e.g. left by an older version of the script)
+    document.querySelectorAll('#sl-stream-btn').forEach(b => { if (b !== streamBtn) b.remove(); });
+    if (IS_TWITCH) handleTwitchStreamPage();
+    else if (IS_YOUTUBE) handleYoutubePage();
+  }
+
+  // The popup asks whether the current page has something to open (used for
+  // YouTube, where only live videos work)
+  browser.runtime.onMessage.addListener(msg => {
+    if (!msg || msg.type !== 'sl-get-target') return undefined;
+    if (IS_YOUTUBE) {
+      const id = youtubeVideoId();
+      return Promise.resolve(id && isYoutubeLive() ? { site: 'youtube', id } : null);
+    }
+    return Promise.resolve(streamTarget);
+  });
+
   // ─── Global scan ─────────────────────────────────────────────────────────────
   let lastUrl = location.href;
 
@@ -519,8 +629,10 @@
     }
     if (tipAnchor && !tipAnchor.isConnected) hideTip();
     injectStyles();
-    scanSidebar();
-    scanPreviewImages();
+    if (IS_TWITCH) {
+      scanSidebar();
+      scanPreviewImages();
+    }
     handleStreamPage();
   }
 
@@ -554,8 +666,10 @@
     attributes: true, attributeFilter: ['src', 'srcset', 'data-src', 'href'],
   });
 
-  // Safety net for SPA navigation without visible mutations
-  setInterval(() => { if (location.href !== lastUrl) scanAll(); }, 1000);
+  // Safety net for SPA navigation without visible mutations. On YouTube, a
+  // video going live (or ending) only changes classes in the player, which
+  // the observer doesn't watch: re-check regularly.
+  setInterval(() => { if (IS_YOUTUBE || location.href !== lastUrl) scanAll(); }, IS_YOUTUBE ? 1500 : 1000);
 
   scanAll();
 })();

@@ -3,6 +3,6 @@
     "message": "Streamlink Launcher for Twitch"
   },
   "extDescription": {
-    "message": "Ouvre les streams Twitch dans VLC avec Streamlink : un clic copie la commande ou lance le lecteur."
+    "message": "Ouvre les streams Twitch et les lives YouTube dans VLC avec Streamlink : un clic copie la commande ou lance le lecteur."
   }
 }
